@@ -113,6 +113,19 @@ jobs:
     with:
       matrix: ${{ needs.Matrix.outputs.arm_matrix }}
 
+  AndroidAPK:
+    needs: [ARMCompilation]
+    uses: ./.github/workflows/package_apk.yml
+    with:
+      version_name: ${{ inputs.release_title }}
+      apk_name: stockfish-android-arm64-universal.apk
+      require_signing: ${{ github.repository == 'official-stockfish/Stockfish' }}
+    secrets:
+      SIGNING_KEY: ${{ secrets.SIGNING_KEY }}
+      KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+      KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+      KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+
   OfficialBinaries:
     if: github.repository == 'official-stockfish/Stockfish'
     needs: [OfficialReleaseDraft, Matrix, UniversalCompilation]
@@ -138,3 +151,23 @@ jobs:
       contents: write # For uploading release assets
     secrets:
       token: ${{ secrets.GITHUB_TOKEN }}
+
+  OfficialAndroidAPK:
+    if: github.repository == 'official-stockfish/Stockfish'
+    needs: [OfficialReleaseDraft, AndroidAPK]
+    runs-on: ubuntu-slim
+    permissions:
+      contents: write # For uploading release assets
+    steps:
+      - name: Download APK artifact
+        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        with:
+          name: stockfish-android-arm64-universal.apk
+      - name: Upload Draft Release Asset
+        uses: softprops/action-gh-release@4634c16e79c963813287e889244c50009e7f0981
+        with:
+          tag_name: ${{ needs.OfficialReleaseDraft.outputs.release_tag }}
+          draft: true
+          prerelease: false
+          files: stockfish-android-arm64-universal.apk
+          token: ${{ secrets.GITHUB_TOKEN }}
